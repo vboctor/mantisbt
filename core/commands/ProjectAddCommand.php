@@ -126,6 +126,15 @@ class ProjectAddCommand extends Command {
 			);
 		}
 
+		$t_view_state_values = MantisEnum::getValues( config_get( 'project_view_state_enum_string' ) );
+		if( !in_array( $this->view_state, $t_view_state_values ) ) {
+			throw new ClientException(
+				'Invalid project view state',
+				ERROR_INVALID_FIELD_VALUE,
+				array( 'view_state' )
+			);
+		}
+
 		if( !is_bool( $this->inherit_global ) ) {
 			throw new ClientException(
 				'Invalid project inherit global',

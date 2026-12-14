@@ -228,6 +228,43 @@ class RestProjectTest extends RestBase
 	}
 
 	/**
+	 * Testing project creation with valid and invalid view states.
+	 *
+	 * @return void
+	 */
+	public function testCreateProjectViewState() : void {
+		# Valid view state, specified by name
+		$t_data = $this->generateProjectData();
+		$t_data['view_state'] = ['name' => 'private'];
+		$t_project = $this->createProjectWithData( $t_data );
+		$this->deleteProjectAfterRun( $t_project->id );
+		$this->assertEquals( 'private', $t_project->view_state->name );
+
+		# Valid view state, specified by id
+		$t_data = $this->generateProjectData();
+		$t_data['view_state'] = ['id' => 10];
+		$t_project = $this->createProjectWithData( $t_data );
+		$this->deleteProjectAfterRun( $t_project->id );
+		$this->assertEquals( 'public', $t_project->view_state->name );
+
+		# Invalid view states: unknown id, unknown name, id 0
+		$t_invalid_view_states = [
+			['id' => 999],
+			['id' => 0],
+			['name' => 'bogus'],
+		];
+
+		foreach( $t_invalid_view_states as $t_view_state ) {
+			$t_data = $this->generateProjectData();
+			$t_data['view_state'] = $t_view_state;
+			$t_response = $this->builder()->post( $this->endpoint, $t_data )->send();
+			$this->assertEquals( HTTP_STATUS_BAD_REQUEST, $t_response->getStatusCode(),
+				"Invalid view_state " . json_encode( $t_view_state ) . " should be rejected"
+			);
+		}
+	}
+
+	/**
 	 * Testing Project Update operations.
 	 *
 	 * @return void
