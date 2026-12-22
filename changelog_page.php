@@ -248,8 +248,11 @@ if( ALL_PROJECTS == $t_project_id ) {
 		}
 	}
 } else {
-	access_ensure_project_level( config_get( 'view_changelog_threshold' ), $t_project_id );
-	$t_project_ids = user_get_all_accessible_subprojects( $t_user_id, $t_project_id );
+	# The requested project may differ from the current one
+	access_ensure_project_level( config_get( 'view_changelog_threshold', null, null, $t_project_id ), $t_project_id );
+
+	$t_subproject_ids = user_get_all_accessible_subprojects( $t_user_id, $t_project_id );
+	$t_project_ids = access_project_array_filter( 'view_changelog_threshold', $t_subproject_ids );
 	array_unshift( $t_project_ids, $t_project_id );
 }
 
