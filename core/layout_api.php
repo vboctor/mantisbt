@@ -730,21 +730,27 @@ function layout_print_sidebar( $p_active_sidebar_page = null ) {
 			);
 		}
 
+		# Changelog and Roadmap cover all accessible projects when no specific
+		# project is selected, so show them if the user can view at least one.
+		$t_project_ids = ALL_PROJECTS == $t_current_project ? null : array( $t_current_project );
+
 		# Changelog Page
-		$t_sidebar_items[] = array(
-			'url' => 'changelog_page.php',
-			'title' => 'changelog_link',
-			'icon' => 'fa-retweet',
-			'access_level' => config_get( 'view_changelog_threshold' )
-		);
+		if( access_has_any_project_level( 'view_changelog_threshold', $t_project_ids ) ) {
+			$t_sidebar_items[] = array(
+				'url' => 'changelog_page.php',
+				'title' => 'changelog_link',
+				'icon' => 'fa-retweet'
+			);
+		}
 
 		# Roadmap Page
-		$t_sidebar_items[] = array(
-			'url' => 'roadmap_page.php',
-			'title' => 'roadmap_link',
-			'icon' => 'fa-road',
-			'access_level' => config_get( 'roadmap_view_threshold' )
-		);
+		if( access_has_any_project_level( 'roadmap_view_threshold', $t_project_ids ) ) {
+			$t_sidebar_items[] = array(
+				'url' => 'roadmap_page.php',
+				'title' => 'roadmap_link',
+				'icon' => 'fa-road'
+			);
+		}
 
 		# Summary Page
 		$t_sidebar_items[] = array(
