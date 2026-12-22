@@ -344,7 +344,8 @@ if( ALL_PROJECTS == $t_project_id ) {
 	}
 } else {
 	# The requested project may differ from the current one
-	access_ensure_project_level( config_get( 'roadmap_view_threshold', null, null, $t_project_id ), $t_project_id );
+	$t_roadmap_view_access_level = config_get( 'roadmap_view_threshold', null, null, $t_project_id );
+	access_ensure_project_level( $t_roadmap_view_access_level, $t_project_id );
 
 	$t_subproject_ids = user_get_all_accessible_subprojects( $t_user_id, $t_project_id );
 	$t_project_ids = access_project_array_filter( 'roadmap_view_threshold', $t_subproject_ids );
