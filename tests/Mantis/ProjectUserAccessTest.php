@@ -65,9 +65,6 @@ class ProjectUserAccessTest extends MantisCoreBase {
 		$this->username = 'project_user_' . uniqid();
 		user_create( $this->username, 'password', $this->username . '@localhost.localdomain', MANAGER, false, true );
 		$this->user_id = user_get_id_by_name( $this->username );
-
-		# Prime the cache
-		$this->assertFalse( access_get_local_level( $this->user_id, $this->project_id ) );
 	}
 
 	/**
@@ -92,6 +89,7 @@ class ProjectUserAccessTest extends MantisCoreBase {
 	public function testCreatePrivateProjectReturnsProject() {
 		config_set( 'create_project_threshold', MANAGER );
 		$this->assertTrue( auth_attempt_script_login( $this->username, 'password' ) );
+		$this->assertFalse( access_get_local_level( $this->user_id, $this->project_id ) );
 
 		$t_name = 'ProjectUserAccessTest ' . uniqid();
 		$t_command = new \ProjectAddCommand( [
@@ -114,6 +112,8 @@ class ProjectUserAccessTest extends MantisCoreBase {
 	 * Adding a user and changing their access level apply immediately.
 	 */
 	public function testAddAndUpdateUser() {
+		$this->assertFalse( access_get_local_level( $this->user_id, $this->project_id ) );
+
 		project_add_user( $this->project_id, $this->user_id, DEVELOPER );
 		$this->assertEquals( DEVELOPER, access_get_local_level( $this->user_id, $this->project_id ) );
 
@@ -138,11 +138,11 @@ class ProjectUserAccessTest extends MantisCoreBase {
 	public function testRemoveUserResetsDefaultProject() {
 		$this->addUserAndPrimeCache();
 		user_pref_set_pref( $this->user_id, 'default_project', $this->project_id );
-		$this->assertEquals( $this->project_id, $this->getDefaultProjectFromDatabase() );
+		$this->assertDefaultProject( $this->project_id );
 
 		project_remove_user( $this->project_id, $this->user_id );
 
-		$this->assertEquals( ALL_PROJECTS, $this->getDefaultProjectFromDatabase() );
+		$this->assertDefaultProject( ALL_PROJECTS );
 	}
 
 	/**
@@ -154,6 +154,68 @@ class ProjectUserAccessTest extends MantisCoreBase {
 		project_remove_all_users( $this->project_id );
 
 		$this->assertFalse( access_get_local_level( $this->user_id, $this->project_id ) );
+	}
+
+	/**
+	 * Removing all users resets the default project of those who lose access,
+	 * and only of those.
+	 */
+	public function testRemoveAllUsersResetsDefaultProject() {
+		$this->addUserAndPrimeCache();
+		user_pref_set_pref( $this->user_id, 'default_project', $this->project_id );
+
+		# The user is above the limit, so stays on the project
+		project_remove_all_users( $this->project_id, REPORTER );
+		$this->assertDefaultProject( $this->project_id );
+
+		project_remove_all_users( $this->project_id );
+		$this->assertDefaultProject( ALL_PROJECTS );
+	}
+
+	/**
+	 * The current user's lists of accessible projects and subprojects follow
+	 * changes to their membership.
+	 */
+	public function testAccessibleProjectListsFollowMembership() {
+		$t_parent_id = project_create( 'ProjectUserAccessTest ' . uniqid(), '', 10, VS_PUBLIC );
+		$this->projects_to_delete[] = $t_parent_id;
+		$t_child_id = project_create( 'ProjectUserAccessTest ' . uniqid(), '', 10, VS_PRIVATE );
+		$this->projects_to_delete[] = $t_child_id;
+		project_hierarchy_add( $t_child_id, $t_parent_id );
+
+		$this->assertTrue( auth_attempt_script_login( $this->username, 'password' ) );
+
+		# Changing membership first discards lists cached by earlier tests
+		project_add_user( $this->project_id, $this->user_id, DEVELOPER );
+		project_remove_user( $this->project_id, $this->user_id );
+		$this->assertNotContains( $this->project_id, user_get_accessible_projects( $this->user_id ) );
+		$this->assertNotContains( $t_child_id, user_get_accessible_subprojects( $this->user_id, $t_parent_id ) );
+
+		project_add_user( $this->project_id, $this->user_id, DEVELOPER );
+		project_add_user( $t_child_id, $this->user_id, DEVELOPER );
+		$this->assertContains( $this->project_id, user_get_accessible_projects( $this->user_id ) );
+		$this->assertContains( $t_child_id, user_get_accessible_subprojects( $this->user_id, $t_parent_id ) );
+
+		project_remove_user( $this->project_id, $this->user_id );
+		project_remove_user( $t_child_id, $this->user_id );
+		$this->assertNotContains( $this->project_id, user_get_accessible_projects( $this->user_id ) );
+		$this->assertNotContains( $t_child_id, user_get_accessible_subprojects( $this->user_id, $t_parent_id ) );
+	}
+
+	/**
+	 * A default project cached before the user was removed is not returned
+	 * afterwards.
+	 */
+	public function testRemoveUserResetsCachedDefaultProject() {
+		$this->addUserAndPrimeCache();
+		user_pref_set_pref( $this->user_id, 'default_project', $this->project_id );
+		# The current user's preferences are cached separately from other users'
+		$this->assertTrue( auth_attempt_script_login( $this->username, 'password' ) );
+		$this->assertDefaultProject( $this->project_id );
+
+		project_remove_user( $this->project_id, $this->user_id );
+
+		$this->assertDefaultProject( ALL_PROJECTS );
 	}
 
 	/**
@@ -172,9 +234,17 @@ class ProjectUserAccessTest extends MantisCoreBase {
 	 */
 	private function addUserAndPrimeCache(): void {
 		project_add_user( $this->project_id, $this->user_id, DEVELOPER );
-
-		access_clear_cache();
 		$this->assertEquals( DEVELOPER, access_get_local_level( $this->user_id, $this->project_id ) );
+	}
+
+	/**
+	 * Check the user's default project, both stored and cached.
+	 *
+	 * @param int $p_project_id Expected default project
+	 */
+	private function assertDefaultProject( int $p_project_id ): void {
+		$this->assertEquals( $p_project_id, $this->getDefaultProjectFromDatabase() );
+		$this->assertEquals( $p_project_id, user_pref_get_pref( $this->user_id, 'default_project' ) );
 	}
 
 	/**
