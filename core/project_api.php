@@ -1050,6 +1050,8 @@ function project_remove_all_users( $p_project_id, $p_access_level_limit = null )
 	$t_query->sql( $t_sql );
 	$t_query->execute();
 	access_clear_cache();
+
+	user_pref_clear_invalid_project_default( $p_project_id );
 }
 
 /**

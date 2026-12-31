@@ -126,7 +126,8 @@ function access_denied() {
 }
 
 /**
- * Clear the cached project specific access levels.
+ * Clear the cached project specific access levels, and the cached lists of
+ * accessible projects that are derived from them.
  *
  * Must be called after each change to the project user list.
  *
@@ -134,10 +135,13 @@ function access_denied() {
  */
 function access_clear_cache() {
 	global $g_cache_access_matrix, $g_cache_access_matrix_project_ids, $g_cache_access_matrix_user_ids;
+	global $g_user_accessible_projects_cache, $g_user_accessible_subprojects_cache;
 
 	$g_cache_access_matrix = array();
 	$g_cache_access_matrix_project_ids = array();
 	$g_cache_access_matrix_user_ids = array();
+	$g_user_accessible_projects_cache = null;
+	$g_user_accessible_subprojects_cache = null;
 }
 
 /**

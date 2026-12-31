@@ -399,7 +399,10 @@ function user_pref_cache_array_rows( array $p_user_id_array, $p_project_id = ALL
  * @return bool
  */
 function user_pref_clear_cache( $p_user_id = null, $p_project_id = null ) {
-	global $g_cache_user_pref;
+	global $g_cache_user_pref, $g_cache_current_user_pref;
+
+	# The current user's preference objects are built from the cached rows
+	$g_cache_current_user_pref = array();
 
 	if( null === $p_user_id ) {
 		$g_cache_user_pref = array();
@@ -598,6 +601,7 @@ function user_pref_clear_project_default( $p_project_id, array $p_users = array(
 		$t_query->bind( 'users', $p_users );
 	}
 	$t_query->execute();
+	user_pref_clear_cache();
 }
 
 /**
