@@ -140,9 +140,14 @@ if( $f_master_bug_id > 0 ) {
 	$t_current_project = helper_get_current_project();
 	$t_project_id = gpc_get_int( 'project_id', $t_current_project );
 
-	# If all projects, use default project if set
+	# If all projects, use default project if set. Ignore it if the user can't access
+	# it, as helper_get_current_project() would reject it and cause a redirect loop.
 	$t_default_project = user_pref_get_pref( auth_get_current_user_id(), 'default_project' );
-	if( ALL_PROJECTS == $t_project_id && ALL_PROJECTS != $t_default_project ) {
+	if( ALL_PROJECTS == $t_project_id
+		&& ALL_PROJECTS != $t_default_project
+		&& project_exists( $t_default_project )
+		&& access_has_project_level( config_get( 'view_bug_threshold', null, null, $t_default_project ), $t_default_project )
+	) {
 		$t_project_id = $t_default_project;
 	}
 
